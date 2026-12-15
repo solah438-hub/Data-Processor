@@ -1,0 +1,10 @@
+<Project Sdk="MSTest.Sdk/4.5.3">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <UseVSTest>true</UseVSTest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataProcessor.Jobs/DataProcessor.Jobs.csproj" />
+    <ProjectReference Include="../../src/DataProcessor.Updates/DataProcessor.Updates.csproj" />
+  </ItemGroup>
+</Project>

@@ -32,4 +32,4 @@ public sealed record ReplacementRule(string Original, string Replacement);
 public sealed record CorrectionCollection(string Name, IReadOnlyList<string> Words, IReadOnlyList<ReplacementRule> Replacements);
 
 public sealed record CleaningResult(string Original, string Cleaned, string? Suggestion, CleaningDecision Decision,
-    double? Confidence, string Reason, string? DictionaryWord = null);
+    double? Confidence, string Reason, string? DictionaryWord = null, bool EligibleForAutomatic = false);

@@ -7,7 +7,7 @@ namespace DataProcessor.Desktop;
 public sealed record ExplorerRequest(string Title, IReadOnlyList<string> Extensions, bool Multiple = false, bool Folder = false,
     string? InitialDirectory = null);
 
-public sealed class WorkbookExplorerService(LocalStore store, Diagnostics diagnostics)
+public sealed class WorkbookExplorerService(LocalStore store, Diagnostics diagnostics, StudioSettings settings)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -19,7 +19,7 @@ public sealed class WorkbookExplorerService(LocalStore store, Diagnostics diagno
         try
         {
             var preferences = await Task.Run(LoadPreferences);
-            var window = new WorkbookExplorerWindow(owner, request, preferences, diagnostics);
+            var window = new WorkbookExplorerWindow(owner, request, preferences, diagnostics, settings.Current.Illustrations);
             var result = await window.PickAsync();
             await Task.Run(() => SavePreferences(preferences));
             return result;

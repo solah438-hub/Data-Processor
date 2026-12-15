@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace DataProcessor.Storage;
 
-public sealed class LocalStore(string databasePath)
+public sealed partial class LocalStore(string databasePath)
 {
     public void Initialize()
     {
@@ -30,8 +30,18 @@ public sealed class LocalStore(string databasePath)
                     PRAGMA user_version = 2;
                     """;
                 command.ExecuteNonQuery();
-                break;
+                goto case 2;
             case 2:
+                MigrateJobs(command);
+                goto case 3;
+            case 3:
+                command.CommandText = """
+                    CREATE TABLE processing_profiles (name_key TEXT PRIMARY KEY, name TEXT NOT NULL, payload TEXT NOT NULL);
+                    PRAGMA user_version = 4;
+                    """;
+                command.ExecuteNonQuery();
+                break;
+            case 4:
                 break;
             default:
                 throw new InvalidOperationException("This local database was created by a newer version of Data Processor.");

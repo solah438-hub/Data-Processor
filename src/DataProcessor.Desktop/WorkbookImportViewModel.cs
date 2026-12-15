@@ -2,23 +2,28 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using DataProcessor.Workbooks;
 using DataProcessor.Cleaning;
 using DataProcessor.Storage;
+using DataProcessor.Jobs;
 
 namespace DataProcessor.Desktop;
 
-public sealed record CellChange(string Address, string Original, string Proposed, string Decision, string Confidence, string Reason);
-public sealed record CleaningPreview(int Inspected, int Automatic, int Review, IReadOnlyList<CellChange> Examples);
-
-public sealed class WorkbookImportViewModel(WorkbookReader reader, Diagnostics diagnostics, LocalStore store) : ObservableObject
+public sealed class WorkbookImportViewModel(WorkbookReader reader, Diagnostics diagnostics, LocalStore store, JobProcessor processor,
+    ProcessingProfiles profiles, BatchProcessor batch, DuplicateAnalyzer duplicates) : ObservableObject
 {
     private bool busy;
     private string message = "";
     private WorkbookInfo? workbook;
     private CancellationTokenSource? analysis;
+    private string progressText = "";
 
     public bool CanInteract => !busy;
     public bool CanCancel => analysis is { IsCancellationRequested: false };
     public bool IsAnalyzing => analysis is not null;
     public WorkbookInfo? Workbook => workbook;
+    public string ProgressText
+    {
+        get => progressText;
+        private set => SetProperty(ref progressText, value);
+    }
     public string Message
     {
         get => message;
@@ -82,8 +87,40 @@ public sealed class WorkbookImportViewModel(WorkbookReader reader, Diagnostics d
         return store.LoadCollections();
     });
 
-    public async Task<CleaningPreview?> AnalyzeAsync(Worksheet worksheet, WorkbookTargets targets, bool includeHidden,
-        CleaningOptions options, CorrectionCollection? collection)
+    public Task<IReadOnlyList<ProcessingProfile>> ProfilesAsync() => Task.Run(profiles.Read);
+    public Task SaveProfileAsync(ProcessingProfile profile) => Task.Run(() => profiles.Save(profile));
+    public Task DeleteProfileAsync(string name) => Task.Run(() => profiles.Delete(name));
+
+    public Task<BatchResult> BatchAsync(IReadOnlyList<string> files, Worksheet sheet, JobRecipe recipe, int workers) =>
+        DoWorkAsync("Preparing batch…", (token, report) => batch.Process(files, sheet.Name, recipe, workers, token,
+            new Progress<BatchItem>(item => report.Report($"{item.FileName} · {item.Status}"))));
+
+    public Task<DuplicateScan> DuplicatesAsync(Worksheet sheet, JobRecipe recipe) =>
+        DoWorkAsync("Finding duplicates…", (token, _) =>
+            duplicates.Read(workbook ?? throw new InvalidOperationException("Import a workbook first."), sheet, recipe, token));
+
+    private async Task<T> DoWorkAsync<T>(string message, Func<CancellationToken, IProgress<string>, T> run)
+    {
+        if (busy)
+            throw new InvalidOperationException("Another workbook operation is running.");
+        using var operation = new CancellationTokenSource();
+        analysis = operation;
+        SetBusy(true);
+        ProgressText = message;
+        try
+        {
+            var progress = new Progress<string>(text => { if (analysis == operation) ProgressText = text; });
+            return await Task.Run(() => run(operation.Token, progress));
+        }
+        finally
+        {
+            analysis = null;
+            ProgressText = "";
+            SetBusy(false);
+        }
+    }
+
+    public async Task<JobAnalysis?> AnalyzeAsync(Worksheet worksheet, JobRecipe recipe, bool save)
     {
         if (busy || workbook is not { } imported)
             return null;
@@ -91,46 +128,20 @@ public sealed class WorkbookImportViewModel(WorkbookReader reader, Diagnostics d
         using var operation = new CancellationTokenSource();
         analysis = operation;
         SetBusy(true);
+        ProgressText = save ? "Preparing job…" : "Preparing preview…";
         try
         {
-            return await Task.Run(() =>
+            var progress = new Progress<JobProgress>(item =>
             {
-                var engine = new CleaningEngine(options, collection);
-                var inspected = 0;
-                var automatic = 0;
-                var review = 0;
-                var examples = new List<CellChange>();
-                var cache = new Dictionary<string, CleaningResult>(StringComparer.Ordinal);
-                foreach (var cell in reader.ReadSelectedText(imported, worksheet, targets, includeHidden, operation.Token))
-                {
-                    operation.Token.ThrowIfCancellationRequested();
-                    inspected++;
-                    if (!cache.TryGetValue(cell.Text, out var result))
-                    {
-                        result = engine.Analyze(cell.Text);
-                        if (cache.Count < 4096 && cell.Text.Length <= 160)
-                            cache.Add(cell.Text, result);
-                    }
-
-                    if (result.Decision == CleaningDecision.Unchanged)
-                        continue;
-                    if (result.Decision == CleaningDecision.Automatic)
-                        automatic++;
-                    else
-                        review++;
-
-                    if (examples.Count < 100)
-                        examples.Add(new CellChange(cell.Address.ToString(), result.Original, result.Suggestion ?? result.Cleaned,
-                            result.Decision == CleaningDecision.Automatic ? "Automatic" : "Review", result.Confidence?.ToString("P0") ?? "",
-                            result.Reason));
-                }
-
-                return new CleaningPreview(inspected, automatic, review, examples);
-            }, operation.Token);
+                if (analysis == operation)
+                    ProgressText = $"{item.Worksheet} · {item.Address} · {item.Inspected:N0} inspected · {item.Automatic:N0} automatic · {item.Review:N0} to review";
+            });
+            return await Task.Run(() => processor.Analyze(imported, worksheet, recipe, save, operation.Token, progress), operation.Token);
         }
         finally
         {
             analysis = null;
+            ProgressText = "";
             SetBusy(false);
         }
     }

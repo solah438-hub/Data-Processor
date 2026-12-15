@@ -1,0 +1,41 @@
+<UserControl x:Class="DataProcessor.Desktop.StudioSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="14">
+        <Border BorderThickness="1" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Workspace preferences" FontSize="22" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
+                    <ComboBox x:Name="StartupPage" Header="Start on" SelectedIndex="0" HorizontalAlignment="Stretch">
+                        <x:String>Dashboard</x:String><x:String>New Processing Job</x:String>
+                    </ComboBox>
+                    <ComboBox x:Name="DefaultProfile" Grid.Column="1" Header="Default processing profile" HorizontalAlignment="Stretch" />
+                    <NumberBox x:Name="ParallelJobs" Grid.Row="1" Header="Maximum parallel batch jobs" Minimum="1" Maximum="4" Value="1" />
+                    <ComboBox x:Name="Accent" Grid.Row="1" Grid.Column="1" Header="Accent color" SelectedIndex="0" HorizontalAlignment="Stretch">
+                        <x:String>Lime</x:String><x:String>Ice blue</x:String><x:String>Amber</x:String>
+                    </ComboBox>
+                </Grid>
+                <CheckBox x:Name="ConfirmExport" Content="Confirm workbook export while suggestions are pending" IsChecked="True" />
+                <CheckBox x:Name="UseMotion" Content="Animate buttons and navigation" IsChecked="True" />
+                <CheckBox x:Name="UseIllustrations" Content="Show workspace illustrations" IsChecked="True" />
+                <CheckBox x:Name="Compact" Content="Use compact page spacing" />
+                <Button Content="Save preferences" Style="{StaticResource AccentButtonStyle}" Click="SaveClicked" />
+            </StackPanel>
+        </Border>
+        <Border BorderThickness="1" BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Local data and recovery" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Backups include settings, dictionaries, profiles and saved correction records. Workbook files stay in their original locations."
+                           TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" />
+                <NumberBox x:Name="HistoryDays" Header="History retention in days (0 keeps all jobs)" Minimum="0" Maximum="3650" Value="0" />
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Button Content="Check database" Click="CheckClicked" />
+                    <Button Content="Back up database" Click="BackupClicked" />
+                    <Button Content="Restore backup" Click="RestoreClicked" />
+                    <Button Content="Clear job history" Click="ClearClicked" />
+                </StackPanel>
+                <TextBlock x:Name="SettingsStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

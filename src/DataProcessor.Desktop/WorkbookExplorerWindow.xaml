@@ -78,6 +78,8 @@
                         </DataTemplate>
                     </GridView.ItemTemplate>
                 </GridView>
+                <Image x:Name="EmptyArtwork" Grid.Row="2" Source="ms-appx:///Assets/import.png" Width="290" Height="150"
+                       Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False" />
             </Grid>
         </Grid>
         <Grid Grid.Row="3" Margin="18,12,18,16" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

@@ -45,7 +45,7 @@ public sealed class LocalStoreTests
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file }.ToString());
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA user_version = 3";
+        command.CommandText = "PRAGMA user_version = 99";
         command.ExecuteNonQuery();
 
         Assert.ThrowsExactly<InvalidOperationException>(store.Initialize);

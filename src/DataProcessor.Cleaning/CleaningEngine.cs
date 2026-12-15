@@ -72,10 +72,11 @@ public sealed partial class CleaningEngine
         if (original == suggestion)
             return new(original, original, null, CleaningDecision.Unchanged, null, "No change needed");
 
-        var automatic = options.ApplyAutomatically && canApply && (confidence is null || confidence >= thresholds.Automatic);
+        var eligible = canApply && (confidence is null || confidence >= thresholds.Automatic);
+        var automatic = options.ApplyAutomatically && eligible;
         return automatic
-            ? new(original, suggestion, null, CleaningDecision.Automatic, confidence, reason, dictionaryWord)
-            : new(original, original, suggestion, CleaningDecision.Review, confidence, reason, dictionaryWord);
+            ? new(original, suggestion, null, CleaningDecision.Automatic, confidence, reason, dictionaryWord, eligible)
+            : new(original, original, suggestion, CleaningDecision.Review, confidence, reason, dictionaryWord, eligible);
     }
 
     public static void ValidateCollection(CorrectionCollection collection)

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     Title="Data Processor">
-    <Grid Background="{StaticResource CanvasBrush}" RowDefinitions="Auto,*" RequestedTheme="Dark" Loaded="RootLoaded">
+    <Grid x:Name="MainRoot" Background="{StaticResource CanvasBrush}" RowDefinitions="Auto,*" RequestedTheme="Dark" Loaded="RootLoaded">
         <controls:TitleBar x:Name="StudioTitleBar" Title="Data Processor" Subtitle="Workbook studio" Background="{StaticResource CanvasBrush}">
             <controls:TitleBar.IconSource>
                 <FontIconSource Glyph="&#xE80A;" Foreground="{StaticResource AccentBrush}" />
@@ -16,22 +16,28 @@
                 <NavigationViewItem x:Name="DashboardItem" Content="Dashboard" Icon="Home" Tag="dashboard" />
                 <NavigationViewItem x:Name="ImportItem" Content="New Processing Job" Icon="OpenFile" Tag="import" />
                 <NavigationViewItem Content="Correction Dictionary" Icon="Library" Tag="dictionary" />
+                <NavigationViewItem x:Name="ReviewItem" Content="Review Centre" Icon="Accept" Tag="review" />
+                <NavigationViewItem Content="Job history" Icon="Clock" Tag="history" />
+                <NavigationViewItem Content="Reports" Icon="List" Tag="reports" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings" />
                 <NavigationViewItem Content="About" Icon="Help" Tag="about" />
             </NavigationView.FooterMenuItems>
             <ScrollViewer Background="{StaticResource CanvasBrush}" VerticalScrollBarVisibility="Auto">
-                <Grid Margin="36,32,36,40" MaxWidth="1000" HorizontalAlignment="Stretch">
+                <Grid x:Name="PageSurface" Margin="36,32,36,40" MaxWidth="1000" HorizontalAlignment="Stretch">
                     <StackPanel x:Name="DashboardPanel" Spacing="18">
                         <TextBlock Text="Dashboard" FontSize="38" FontWeight="SemiBold" />
                         <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14"
                                 Background="{StaticResource SurfaceBrush}" Padding="28">
                             <StackPanel Spacing="12">
-                                <Image Source="ms-appx:///Assets/dashboard.png" Height="200" Stretch="UniformToFill" />
+                                <Image x:Name="DashboardArt" Source="ms-appx:///Assets/dashboard.png" Height="200" Stretch="UniformToFill" />
                                 <TextBlock Text="Workbook activity" FontSize="23" FontWeight="SemiBold" />
-                                <TextBlock Text="No processing jobs yet." Foreground="{StaticResource SecondaryTextBrush}" />
-                                <Button Content="Open a workbook" Click="OpenImport" />
+                                <TextBlock x:Name="DashboardActivity" Text="No processing jobs yet." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Open a workbook" Click="OpenImport" />
+                                    <Button x:Name="LatestJobButton" Content="Review latest job" Click="ReviewLatest" Visibility="Collapsed" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -46,6 +52,7 @@
                                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="AdvancedSettings" HorizontalContentAlignment="Stretch" />
                     </StackPanel>
                     <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Spacing="18">
                         <TextBlock Text="About" FontSize="38" FontWeight="SemiBold" />
@@ -56,11 +63,21 @@
                                 <TextBlock Text="{x:Bind VersionText}" Foreground="{StaticResource SecondaryTextBrush}" />
                                 <TextBlock Text="Created by Ahmed Solah" />
                                 <HyperlinkButton Content="GitHub repository" NavigateUri="https://github.com/solah438-hub/Data-Processor" />
+                                <HyperlinkButton Content="Changelog" NavigateUri="https://github.com/solah438-hub/Data-Processor/blob/main/CHANGELOG.md" />
+                                <TextBlock Text="Updates" FontSize="20" FontWeight="SemiBold" Margin="0,10,0,0" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="CheckUpdate" Content="Check for updates" Click="CheckUpdatesClicked" />
+                                    <Button x:Name="DownloadUpdate" Content="Download verified setup" Click="DownloadUpdateClicked" Visibility="Collapsed" />
+                                    <Button x:Name="InstallUpdate" Content="Install update" Click="InstallUpdateClicked" Visibility="Collapsed" />
+                                    <Button x:Name="CancelUpdate" Content="Cancel" Click="CancelUpdateClicked" Visibility="Collapsed" />
+                                </StackPanel>
+                                <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <ContentControl x:Name="ImportPanel" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
                     <ContentControl x:Name="DictionaryPanel" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
+                    <ContentControl x:Name="JobPanel" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
         </NavigationView>

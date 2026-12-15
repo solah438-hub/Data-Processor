@@ -1,5 +1,6 @@
 using DataProcessor.Workbooks;
 using DataProcessor.Cleaning;
+using DataProcessor.Jobs;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -15,19 +16,37 @@ public sealed partial class WorkbookImportView : UserControl
     private static readonly string[] WorkbookExtensions = [".xlsx", ".xlsm", ".csv"];
     private readonly WindowId owner;
     private readonly WorkbookExplorerService explorer;
+    private readonly StudioSettings settings;
     private readonly Dictionary<CellAddress, Button> cellButtons = [];
     private bool updatingSheets;
     private bool updatingQueue;
 
-    public WorkbookImportView(WorkbookImportViewModel viewModel, WindowId owner, WorkbookExplorerService explorer)
+    public WorkbookImportView(WorkbookImportViewModel viewModel, WindowId owner, WorkbookExplorerService explorer, StudioSettings settings)
     {
         ViewModel = viewModel;
         this.owner = owner;
         this.explorer = explorer;
+        this.settings = settings;
         InitializeComponent();
+        AddProcessingShortcuts();
+        settings.Changed += ApplyIllustrations;
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(WorkbookImportViewModel.IsAnalyzing))
+                ApplyIllustrations(settings.Current);
+        };
     }
 
     public WorkbookImportViewModel ViewModel { get; }
+    public event Action<Guid>? JobCreated;
+
+    private void ApplyIllustrations(StudioPreferences preferences)
+    {
+        ImportArt.Visibility = preferences.Illustrations ? Visibility.Visible : Visibility.Collapsed;
+        var showProgress = ViewModel.IsAnalyzing && preferences.Illustrations;
+        ProcessingArt.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
+        StudioMotion.Busy(ProcessingArt, showProgress, settings);
+    }
 
     public async Task RefreshCollectionsAsync()
     {
@@ -37,6 +56,7 @@ public sealed partial class WorkbookImportView : UserControl
             CollectionChoice[] items = [new("None", null), .. (await ViewModel.LoadCollectionsAsync()).Select(collection => new CollectionChoice(collection.Name, collection))];
             CollectionPicker.ItemsSource = items;
             CollectionPicker.SelectedItem = items.FirstOrDefault(item => item.Label == selected) ?? items[0];
+            await RefreshProfilesAsync((ProfilePicker.SelectedItem as ProcessingProfile)?.Name ?? settings.Current.DefaultProfile);
         }
         catch (Exception exception)
         {
@@ -44,7 +64,9 @@ public sealed partial class WorkbookImportView : UserControl
         }
     }
 
-    private async void BrowseFiles(object sender, RoutedEventArgs args)
+    private async void BrowseFiles(object sender, RoutedEventArgs args) => await BrowseAsync();
+
+    public async Task BrowseAsync()
     {
         try
         {
@@ -96,6 +118,9 @@ public sealed partial class WorkbookImportView : UserControl
         QueuePicker.ItemsSource = queue;
         QueuePicker.SelectedIndex = 0;
         QueuePicker.Visibility = queue.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        BatchButton.Visibility = QueuePicker.Visibility;
+        batchResult = null;
+        BatchReport.Visibility = Visibility.Collapsed;
         updatingQueue = false;
         await OpenWorkbookAsync(queue[0].Path);
     }
@@ -125,7 +150,7 @@ public sealed partial class WorkbookImportView : UserControl
         SheetPicker.ItemsSource = workbook.Worksheets;
         SheetPicker.SelectedItem = WorkbookImportViewModel.DefaultWorksheet(workbook);
         updatingSheets = false;
-        TargetsBox.Text = "";
+        TargetsBox.Text = (ProfilePicker.SelectedItem as ProcessingProfile)?.Targets ?? "";
         WorkbookContent.Visibility = Visibility.Visible;
         PreviewPanel.Visibility = Visibility.Visible;
         RenderPreview(preview);
@@ -136,7 +161,7 @@ public sealed partial class WorkbookImportView : UserControl
         if (updatingSheets || SheetPicker.SelectedItem is not Worksheet sheet)
             return;
 
-        TargetsBox.Text = "";
+        TargetsBox.Text = (ProfilePicker.SelectedItem as ProcessingProfile)?.Targets ?? "";
         ClearAnalysis();
         PreviewGrid.Visibility = Visibility.Collapsed;
         if (await ViewModel.ReadSheetAsync(sheet) is { } preview)
@@ -223,7 +248,10 @@ public sealed partial class WorkbookImportView : UserControl
             ClearAnalysis();
     }
 
-    private async void AnalyzeClicked(object sender, RoutedEventArgs args)
+    private async void AnalyzeClicked(object sender, RoutedEventArgs args) => await RunAnalysisAsync(false);
+    private async void CreateJobClicked(object sender, RoutedEventArgs args) => await RunAnalysisAsync(true);
+
+    private async Task RunAnalysisAsync(bool save)
     {
         if (SheetPicker.SelectedItem is not Worksheet sheet || WorkbookContent.Visibility != Visibility.Visible)
             return;
@@ -231,27 +259,23 @@ public sealed partial class WorkbookImportView : UserControl
         ClearAnalysis();
         try
         {
-            var targets = WorkbookTargets.Parse(TargetsBox.Text, ExcludeHeader.IsChecked == true);
-            var options = new CleaningOptions((LetterCase)CasingPicker.SelectedIndex,
-                NormalizeWhitespace: WhitespaceOption.IsChecked == true, PreserveLineBreaks: KeepLinesOption.IsChecked == true,
-                NormalizePunctuation: PunctuationOption.IsChecked == true, DetectRepeatedLetters: RepeatedOption.IsChecked == true,
-                ApplyAutomatically: AutomaticOption.IsChecked == true, Spelling: (SpellingLanguage)SpellingPicker.SelectedIndex,
-                Thresholds: new MatchThresholds(ReviewThreshold.Value / 100, AutoThreshold.Value / 100, AmbiguityThreshold.Value / 100));
             AnalysisStatus.Text = "Analyzing selected text cells…";
-            if (await ViewModel.AnalyzeAsync(sheet, targets, IncludeHiddenOption.IsChecked == true, options,
-                    (CollectionPicker.SelectedItem as CollectionChoice)?.Collection) is not { } result)
+            var recipe = ReadRecipe();
+            if (await ViewModel.AnalyzeAsync(sheet, recipe, save) is not { } result)
                 return;
 
             AnalysisStatus.Text = $"{result.Inspected:N0} text cells inspected · {result.Automatic:N0} automatic · {result.Review:N0} for review · " +
                 $"{(result.Inspected - result.Automatic - result.Review):N0} unchanged" +
                 (result.Automatic + result.Review > result.Examples.Count ? $" · First {result.Examples.Count} changes shown" : "");
             AnalysisResults.ItemsSource = result.Examples;
+            if (result.Job is { } job)
+                JobCreated?.Invoke(job.Id);
         }
         catch (OperationCanceledException)
         {
             AnalysisStatus.Text = "Analysis cancelled.";
         }
-        catch (Exception exception) when (exception is ArgumentException or FormatException)
+        catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidOperationException)
         {
             AnalysisStatus.Text = exception.Message;
         }
@@ -268,6 +292,16 @@ public sealed partial class WorkbookImportView : UserControl
     {
         AnalysisStatus.Text = "";
         AnalysisResults.ItemsSource = null;
+        if (DuplicateResults is not null)
+        {
+            DuplicateResults.ItemsSource = null;
+            DuplicateResults.Visibility = Visibility.Collapsed;
+        }
+        if (BatchResults is not null)
+        {
+            BatchResults.ItemsSource = null;
+            BatchResults.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void RefreshTargets()

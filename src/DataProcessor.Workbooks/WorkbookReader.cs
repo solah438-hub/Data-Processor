@@ -235,7 +235,7 @@ public sealed class WorkbookReader
         }
     }
 
-    private static CsvReader CreateCsvReader(TextReader text) => CsvReader.Create(text, new CsvReaderOptions
+    internal static CsvReader CreateCsvReader(TextReader text) => CsvReader.Create(text, new CsvReaderOptions
     {
         Separator = ',', HasHeader = false, SkipEmptyLines = false, IncludeValuesInExceptions = false,
         MalformedData = CsvMalformedDataHandling.Throw, MaxRecordSize = 1_048_576

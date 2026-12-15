@@ -1,2 +1,3 @@
 src/DataProcessor.Cleaning/Lexicons/* linguist-vendored -text
 src/DataProcessor.Cleaning/Lexicons/*.txt -diff
+installer/notices/* linguist-vendored -text whitespace=-blank-at-eol,-blank-at-eof

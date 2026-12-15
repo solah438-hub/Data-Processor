@@ -30,6 +30,7 @@ public sealed partial class WorkbookExplorerWindow : Window
     private readonly ExplorerRequest request;
     private readonly ExplorerPreferences preferences;
     private readonly Diagnostics diagnostics;
+    private readonly bool showArtwork;
     private readonly nint ownerHandle;
     private readonly TaskCompletionSource<IReadOnlyList<string>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<string> history = [];
@@ -45,11 +46,12 @@ public sealed partial class WorkbookExplorerWindow : Window
     private bool folderReadable;
     private bool initialized;
 
-    public WorkbookExplorerWindow(WindowId owner, ExplorerRequest request, ExplorerPreferences preferences, Diagnostics diagnostics)
+    public WorkbookExplorerWindow(WindowId owner, ExplorerRequest request, ExplorerPreferences preferences, Diagnostics diagnostics, bool showArtwork)
     {
         this.request = request;
         this.preferences = preferences;
         this.diagnostics = diagnostics;
+        this.showArtwork = showArtwork;
         ownerHandle = Win32Interop.GetWindowFromWindowId(owner);
         InitializeComponent();
 
@@ -67,6 +69,7 @@ public sealed partial class WorkbookExplorerWindow : Window
             ExplorerTitleBar.Visibility = Visibility.Collapsed;
 
         AppWindow.Resize(new SizeInt32(1040, 690));
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "DataProcessor.ico"));
         if (ownerHandle != 0)
             SetWindowLongPtr(WinRT.Interop.WindowNative.GetWindowHandle(this), -8, ownerHandle);
 
@@ -144,6 +147,7 @@ public sealed partial class WorkbookExplorerWindow : Window
         Breadcrumb.ItemsSource = Breadcrumbs(path);
         entries = [];
         SetEntries([]);
+        EmptyArtwork.Visibility = Visibility.Collapsed;
         folderReadable = false;
         FavoriteButton.IsEnabled = false;
         isLoading = true;
@@ -180,6 +184,7 @@ public sealed partial class WorkbookExplorerWindow : Window
                     DirectoryNotFoundException or DriveNotFoundException => "This folder or drive is unavailable.",
                     _ => "This folder could not be read. Check that the location is available."
                 };
+                EmptyArtwork.Visibility = showArtwork ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         finally
@@ -253,6 +258,7 @@ public sealed partial class WorkbookExplorerWindow : Window
             if (operation.IsCancellationRequested || isClosed)
                 return;
             SetEntries(visible);
+            EmptyArtwork.Visibility = showArtwork && visible.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             StatusText.Text = visible.Length == 0 ? "No items match this folder and filter." : $"{visible.Length:N0} items";
         }
         catch (OperationCanceledException) { }
