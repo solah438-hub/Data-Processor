@@ -1,0 +1,8 @@
+.tools/
+.vs/
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.user
+*.pfx

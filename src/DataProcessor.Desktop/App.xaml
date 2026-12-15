@@ -1,0 +1,19 @@
+<Application
+    x:Class="DataProcessor.Desktop.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <controls:XamlControlsResources />
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="CanvasBrush" Color="#141719" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#1C2123" />
+            <SolidColorBrush x:Key="BorderBrush" Color="#353D40" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#C8F37C" />
+            <SolidColorBrush x:Key="SecondaryTextBrush" Color="#AAB7BA" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

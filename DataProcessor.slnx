@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/DataProcessor.Desktop/DataProcessor.Desktop.csproj" />
+  <Project Path="src/DataProcessor.Storage/DataProcessor.Storage.csproj" />
+  <Project Path="tests/DataProcessor.Storage.Tests/DataProcessor.Storage.Tests.csproj" />
+</Solution>
