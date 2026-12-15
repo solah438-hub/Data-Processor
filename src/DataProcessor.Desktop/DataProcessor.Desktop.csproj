@@ -16,5 +16,9 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <ProjectReference Include="../DataProcessor.Storage/DataProcessor.Storage.csproj" />
+    <ProjectReference Include="../DataProcessor.Workbooks/DataProcessor.Workbooks.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../assets/readme-hero.png" Link="Assets/dashboard.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

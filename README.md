@@ -6,7 +6,9 @@ Data Processor is being built for teams that need to clean spreadsheet text, ver
 
 ### Development status
 
-The first milestone establishes the native Windows shell, dark theme and SQLite-backed settings. Workbook processing, review, reports, setup and in-app updates are in development. The first planned release is `1.0.0`.
+The development build has a native dark Windows shell, SQLite-backed settings, and read-only import and preview for XLSX, XLSM and comma-delimited CSV. Select a worksheet, then highlight targets by entering rows, columns, ranges or cell addresses. You can also pick individual cells in the preview.
+
+Cleaning, corrected exports, review, reports, setup and in-app updates are in development. The first planned release is `1.0.0`.
 
 | Planned workflow | What it will cover |
 | --- | --- |

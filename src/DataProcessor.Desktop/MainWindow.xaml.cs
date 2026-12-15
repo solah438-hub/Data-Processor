@@ -11,11 +11,12 @@ public sealed partial class MainWindow : Window
     private readonly Diagnostics diagnostics;
     private bool loaded;
 
-    public MainWindow(ShellViewModel viewModel, Diagnostics diagnostics)
+    public MainWindow(ShellViewModel viewModel, WorkbookImportViewModel importViewModel, Diagnostics diagnostics)
     {
         ViewModel = viewModel;
         this.diagnostics = diagnostics;
         InitializeComponent();
+        ImportPanel.Content = new WorkbookImportView(importViewModel, AppWindow.Id);
         if (AppWindowTitleBar.IsCustomizationSupported())
         {
             ExtendsContentIntoTitleBar = true;
@@ -49,7 +50,10 @@ public sealed partial class MainWindow : Window
         DashboardPanel.Visibility = target == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = target == "settings" ? Visibility.Visible : Visibility.Collapsed;
         AboutPanel.Visibility = target == "about" ? Visibility.Visible : Visibility.Collapsed;
+        ImportPanel.Visibility = target == "import" ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void OpenImport(object sender, RoutedEventArgs args) => Navigation.SelectedItem = ImportItem;
 
     private async void ChooseExportFolder(object sender, RoutedEventArgs args)
     {

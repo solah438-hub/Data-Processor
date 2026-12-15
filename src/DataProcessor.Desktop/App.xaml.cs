@@ -1,4 +1,5 @@
 using DataProcessor.Storage;
+using DataProcessor.Workbooks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 
@@ -17,6 +18,8 @@ public partial class App : Application
             .AddSingleton(new LocalStore(Path.Combine(dataFolder, "studio.db")))
             .AddSingleton(new Diagnostics(Path.Combine(dataFolder, "diagnostics.log")))
             .AddSingleton<ShellViewModel>()
+            .AddSingleton<WorkbookReader>()
+            .AddTransient<WorkbookImportViewModel>()
             .AddSingleton<MainWindow>()
             .BuildServiceProvider();
     }
