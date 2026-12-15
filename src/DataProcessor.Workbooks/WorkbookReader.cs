@@ -19,6 +19,7 @@ public sealed record WorkbookInfo(string Path, long Size, bool HasMacros, IReadO
 }
 
 public sealed record PreviewCell(CellAddress Address, string Text, bool IsFormula);
+public sealed record WorkbookTextCell(CellAddress Address, string Text);
 
 public sealed class WorkbookReader
 {
@@ -118,15 +119,7 @@ public sealed class WorkbookReader
     private static IReadOnlyList<PreviewCell> ReadCsvPreview(Stream file, CancellationToken cancellationToken)
     {
         using var text = new StreamReader(file, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
-        using var csv = CsvReader.Create(text, new CsvReaderOptions
-        {
-            Separator = ',',
-            HasHeader = false,
-            SkipEmptyLines = false,
-            IncludeValuesInExceptions = false,
-            MalformedData = CsvMalformedDataHandling.Throw,
-            MaxRecordSize = 1_048_576
-        });
+        using var csv = CreateCsvReader(text);
         var cells = new List<PreviewCell>();
         for (var row = 1; row <= PreviewRows && csv.Read(); row++)
         {
@@ -137,6 +130,118 @@ public sealed class WorkbookReader
 
         return cells;
     }
+
+    public IEnumerable<WorkbookTextCell> ReadSelectedText(WorkbookInfo workbook, Worksheet worksheet,
+        WorkbookTargets targets, bool includeHidden, CancellationToken cancellationToken)
+    {
+        if (!workbook.Worksheets.Contains(worksheet))
+            throw new ArgumentException("Choose a worksheet from the imported workbook.", nameof(worksheet));
+
+        using var file = File.Open(workbook.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (IsCsv(workbook.Path))
+        {
+            using var text = new StreamReader(file, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+            using var csv = CreateCsvReader(text);
+            for (var row = 1; row <= CellAddress.LastRow && csv.Read(); row++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (var col = 1; col <= Math.Min(csv.FieldCount, CellAddress.LastColumn); col++)
+                {
+                    var address = new CellAddress(row, col);
+                    if (targets.Contains(address) && csv.GetString(col - 1) is { Length: > 0 } value)
+                        yield return new WorkbookTextCell(address, value);
+                }
+            }
+
+            yield break;
+        }
+
+        using var document = OpenSpreadsheet(file, workbook.Path);
+        var book = GetWorkbook(document);
+        if (!book.TryGetPartById(worksheet.RelationshipId, out var part) || part is not WorksheetPart sheet)
+            throw new InvalidDataException("The selected worksheet is missing. Import the workbook again.");
+
+        using var strings = book.SharedStringTablePart is { } table ? OpenXmlReader.Create(table) : null;
+        var cachedStrings = new List<string?>();
+        using var reader = OpenXmlReader.Create(sheet);
+        var hiddenColumns = new bool[CellAddress.LastColumn + 1];
+        var currentRow = 0;
+        var currentColumn = 0;
+        var rowHidden = false;
+        long stringCharacters = 0;
+
+        while (reader.Read())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!reader.IsStartElement)
+                continue;
+
+            if (!includeHidden && reader.ElementType == typeof(Column) && IsTrue(Attribute(reader, "hidden")) &&
+                int.TryParse(Attribute(reader, "min"), out var first) && int.TryParse(Attribute(reader, "max"), out var last))
+            {
+                first = Math.Clamp(first, 1, CellAddress.LastColumn);
+                last = Math.Clamp(last, first, CellAddress.LastColumn);
+                Array.Fill(hiddenColumns, true, first, last - first + 1);
+            }
+
+            if (reader.ElementType == typeof(Row))
+            {
+                currentRow = CellAddress.TryParseRow(Attribute(reader, "r"), out var parsed) ? parsed : currentRow + 1;
+                currentColumn = 0;
+                rowHidden = !includeHidden && IsTrue(Attribute(reader, "hidden"));
+            }
+
+            if (currentRow == 0 || reader.ElementType != typeof(Cell))
+                continue;
+
+            var address = CellAddress.TryParse(Attribute(reader, "r"), out var explicitAddress)
+                ? explicitAddress : new CellAddress(currentRow, currentColumn + 1);
+            currentColumn = address.Column;
+            if (rowHidden || currentColumn > CellAddress.LastColumn || hiddenColumns[currentColumn] || !targets.Contains(address))
+                continue;
+
+            if (reader.LoadCurrentElement() is not Cell { CellFormula: null } cell)
+                continue;
+
+            string? textValue = null;
+            var type = cell.DataType?.Value;
+            if (type == CellValues.InlineString && cell.InlineString?.Text is { } inline)
+                textValue = inline.Text;
+            else if (type == CellValues.String)
+                textValue = cell.CellValue?.Text;
+            else if (type == CellValues.SharedString)
+            {
+                if (!int.TryParse(cell.CellValue?.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || strings is null)
+                    throw new InvalidDataException("The workbook contains an invalid shared string reference.");
+                while (cachedStrings.Count <= index)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!strings.Read())
+                        throw new InvalidDataException("The workbook references a missing shared string.");
+                    if (!strings.IsStartElement || strings.ElementType != typeof(SharedStringItem))
+                        continue;
+                    var value = (strings.LoadCurrentElement() as SharedStringItem)?.Text?.Text;
+                    stringCharacters += value?.Length ?? 0;
+                    if (stringCharacters > 64_000_000 || cachedStrings.Count >= 2_000_000)
+                        throw new InvalidDataException("The workbook's shared text exceeds the analysis memory limit.");
+                    cachedStrings.Add(value);
+                }
+
+                textValue = cachedStrings[index];
+            }
+
+            if (textValue is { Length: > 0 })
+                yield return new WorkbookTextCell(address, textValue);
+        }
+    }
+
+    private static CsvReader CreateCsvReader(TextReader text) => CsvReader.Create(text, new CsvReaderOptions
+    {
+        Separator = ',', HasHeader = false, SkipEmptyLines = false, IncludeValuesInExceptions = false,
+        MalformedData = CsvMalformedDataHandling.Throw, MaxRecordSize = 1_048_576
+    });
+
+    private static bool IsTrue(string? value) => value is "1" or "true";
 
     private static void ResolveSharedStrings(SharedStringTablePart? part, List<PreviewCell> cells,
         Dictionary<int, List<int>> references, CancellationToken cancellationToken)

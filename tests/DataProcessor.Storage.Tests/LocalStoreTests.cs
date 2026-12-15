@@ -1,4 +1,5 @@
 using DataProcessor.Storage;
+using DataProcessor.Cleaning;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -44,9 +45,37 @@ public sealed class LocalStoreTests
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file }.ToString());
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA user_version = 2";
+        command.CommandText = "PRAGMA user_version = 3";
         command.ExecuteNonQuery();
 
         Assert.ThrowsExactly<InvalidOperationException>(store.Initialize);
+    }
+
+    [TestMethod]
+    public void MigratesSettingsAndSavesNamedCollections()
+    {
+        var file = Path.Combine(directory, "settings.db");
+        Directory.CreateDirectory(directory);
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO settings VALUES ('test', 'existing'); PRAGMA user_version = 1;";
+            command.ExecuteNonQuery();
+        }
+
+        var store = new LocalStore(file);
+        store.Initialize();
+        Assert.AreEqual("existing", store.GetSetting("test"));
+        var original = new CorrectionCollection("Coffee", ["Espresso"], [new("expresso", "Espresso")]);
+        store.SaveCollection(original, null);
+        Assert.ThrowsExactly<InvalidOperationException>(() => store.SaveCollection(original with { Name = "coffee" }, null));
+        store.SaveCollection(original with { Name = "Drinks" }, "Coffee");
+        var restored = store.LoadCollections().Single();
+        Assert.AreEqual("Drinks", restored.Name);
+        Assert.AreEqual("Espresso", restored.Words.Single());
+        Assert.AreEqual("Espresso", restored.Replacements.Single().Replacement);
+        store.DeleteCollection("drinks");
+        Assert.IsEmpty(store.LoadCollections());
     }
 }

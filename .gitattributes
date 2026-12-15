@@ -1,0 +1,2 @@
+src/DataProcessor.Cleaning/Lexicons/* linguist-vendored -text
+src/DataProcessor.Cleaning/Lexicons/*.txt -diff

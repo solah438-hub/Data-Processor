@@ -1,7 +1,9 @@
 <Solution>
+  <Project Path="src/DataProcessor.Cleaning/DataProcessor.Cleaning.csproj" />
   <Project Path="src/DataProcessor.Desktop/DataProcessor.Desktop.csproj" />
   <Project Path="src/DataProcessor.Storage/DataProcessor.Storage.csproj" />
   <Project Path="src/DataProcessor.Workbooks/DataProcessor.Workbooks.csproj" />
   <Project Path="tests/DataProcessor.Storage.Tests/DataProcessor.Storage.Tests.csproj" />
+  <Project Path="tests/DataProcessor.Cleaning.Tests/DataProcessor.Cleaning.Tests.csproj" />
   <Project Path="tests/DataProcessor.Workbooks.Tests/DataProcessor.Workbooks.Tests.csproj" />
 </Solution>

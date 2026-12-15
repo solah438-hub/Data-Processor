@@ -1,7 +1,8 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
+using DataProcessor.Storage;
+using DataProcessor.Workbooks;
 using Windows.Graphics;
 
 namespace DataProcessor.Desktop;
@@ -9,14 +10,18 @@ namespace DataProcessor.Desktop;
 public sealed partial class MainWindow : Window
 {
     private readonly Diagnostics diagnostics;
+    private readonly WorkbookExplorerService explorer;
     private bool loaded;
 
-    public MainWindow(ShellViewModel viewModel, WorkbookImportViewModel importViewModel, Diagnostics diagnostics)
+    public MainWindow(ShellViewModel viewModel, WorkbookImportViewModel importViewModel, Diagnostics diagnostics,
+        WorkbookExplorerService explorer, LocalStore store, WorkbookReader reader)
     {
         ViewModel = viewModel;
         this.diagnostics = diagnostics;
+        this.explorer = explorer;
         InitializeComponent();
-        ImportPanel.Content = new WorkbookImportView(importViewModel, AppWindow.Id);
+        ImportPanel.Content = new WorkbookImportView(importViewModel, AppWindow.Id, explorer);
+        DictionaryPanel.Content = new DictionaryView(AppWindow.Id, store, reader, explorer, diagnostics);
         if (AppWindowTitleBar.IsCustomizationSupported())
         {
             ExtendsContentIntoTitleBar = true;
@@ -44,13 +49,18 @@ public sealed partial class MainWindow : Window
         await ViewModel.LoadAsync();
     }
 
-    private void NavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void NavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         var target = (args.SelectedItem as NavigationViewItem)?.Tag as string;
         DashboardPanel.Visibility = target == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = target == "settings" ? Visibility.Visible : Visibility.Collapsed;
         AboutPanel.Visibility = target == "about" ? Visibility.Visible : Visibility.Collapsed;
         ImportPanel.Visibility = target == "import" ? Visibility.Visible : Visibility.Collapsed;
+        DictionaryPanel.Visibility = target == "dictionary" ? Visibility.Visible : Visibility.Collapsed;
+        if (target == "import" && ImportPanel.Content is WorkbookImportView import)
+            await import.RefreshCollectionsAsync();
+        if (target == "dictionary" && DictionaryPanel.Content is DictionaryView dictionary)
+            await dictionary.LoadAsync();
     }
 
     private void OpenImport(object sender, RoutedEventArgs args) => Navigation.SelectedItem = ImportItem;
@@ -61,9 +71,10 @@ public sealed partial class MainWindow : Window
         try
         {
             button.IsEnabled = false;
-            var picker = new FolderPicker(AppWindow.Id);
-            if (await picker.PickSingleFolderAsync() is { } result)
-                await ViewModel.SaveExportDirectoryAsync(result.Path);
+            var folders = await explorer.PickAsync(AppWindow.Id, new ExplorerRequest("Choose default export folder", [],
+                Folder: true, InitialDirectory: ViewModel.ExportDirectory));
+            if (folders.Count > 0)
+                await ViewModel.SaveExportDirectoryAsync(folders[0]);
         }
         catch (Exception exception)
         {

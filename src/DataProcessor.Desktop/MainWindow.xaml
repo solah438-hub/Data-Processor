@@ -15,6 +15,7 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="DashboardItem" Content="Dashboard" Icon="Home" Tag="dashboard" />
                 <NavigationViewItem x:Name="ImportItem" Content="New Processing Job" Icon="OpenFile" Tag="import" />
+                <NavigationViewItem Content="Correction Dictionary" Icon="Library" Tag="dictionary" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings" />
@@ -59,6 +60,7 @@
                         </Border>
                     </StackPanel>
                     <ContentControl x:Name="ImportPanel" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
+                    <ContentControl x:Name="DictionaryPanel" Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
         </NavigationView>

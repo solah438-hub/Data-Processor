@@ -86,6 +86,43 @@ public sealed class WorkbookTests
         Assert.ThrowsExactly<InvalidDataException>(() => reader.Inspect(damaged));
     }
 
+    [TestMethod]
+    public void AnalysisReadsBeyondPreviewAndSkipsFormulaRichTextAndHiddenCells()
+    {
+        var file = Path.Combine(directory, "analysis.xlsx");
+        using (var xlsx = SpreadsheetDocument.Create(file, SpreadsheetDocumentType.Workbook))
+        {
+            var book = xlsx.AddWorkbookPart();
+            var sheet = book.AddNewPart<WorksheetPart>();
+            var data = new SheetData(
+                new Row(TextCell("A1", "Header")) { RowIndex = 1 },
+                new Row(TextCell("A40", "First"), TextCell("B40", "Hidden column"),
+                    new Cell { CellReference = "C40", CellFormula = new CellFormula("1+2"), CellValue = new CellValue("3") },
+                    new Cell { CellReference = "D40", CellValue = new CellValue("42") },
+                    new Cell { CellReference = "E40", DataType = CellValues.InlineString,
+                        InlineString = new InlineString(new Run(new Text("Rich text"))) },
+                    TextCell("F40", "Outside scope")) { RowIndex = 40 },
+                new Row(TextCell("A41", "Hidden row")) { RowIndex = 41, Hidden = true });
+            sheet.Worksheet = new DocumentFormat.OpenXml.Spreadsheet.Worksheet(
+                new Columns(new Column { Min = 2, Max = 2, Hidden = true }), data);
+            book.Workbook = new Workbook(new Sheets(new Sheet { Name = "Data", SheetId = 1, Id = book.GetIdOfPart(sheet) }));
+        }
+
+        var reader = new WorkbookReader();
+        var workbook = reader.Inspect(file);
+        var sheetInfo = workbook.Worksheets.Single();
+        var targets = WorkbookTargets.Parse("A:E,A40", excludeHeader: true);
+        var visible = reader.ReadSelectedText(workbook, sheetInfo, targets, includeHidden: false, CancellationToken.None).ToArray();
+        CollectionAssert.AreEqual(new[] { "A40" }, visible.Select(cell => cell.Address.ToString()).ToArray());
+        var withHidden = reader.ReadSelectedText(workbook, sheetInfo, targets, includeHidden: true, CancellationToken.None).ToArray();
+        CollectionAssert.AreEqual(new[] { "A40", "B40", "A41" }, withHidden.Select(cell => cell.Address.ToString()).ToArray());
+    }
+
+    private static Cell TextCell(string address, string value) => new()
+    {
+        CellReference = address, DataType = CellValues.InlineString, InlineString = new InlineString(new Text(value))
+    };
+
     private static void MakeExcelFixture(string path, bool macroEnabled)
     {
         using var document = SpreadsheetDocument.Create(path, macroEnabled

@@ -19,6 +19,7 @@ public partial class App : Application
             .AddSingleton(new Diagnostics(Path.Combine(dataFolder, "diagnostics.log")))
             .AddSingleton<ShellViewModel>()
             .AddSingleton<WorkbookReader>()
+            .AddSingleton<WorkbookExplorerService>()
             .AddTransient<WorkbookImportViewModel>()
             .AddSingleton<MainWindow>()
             .BuildServiceProvider();
